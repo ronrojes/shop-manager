@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Shop Manager Pro</title>
+    <style>
+        :root { --primary: #2563eb; --secondary: #64748b; --success: #22c55e; --bg: #f8fafc; }
+        body { font-family: 'Inter', system-ui, sans-serif; background: var(--bg); margin: 0; padding-bottom: 60px; }
+        
+        /* Navigation */
+        nav { background: white; display: flex; justify-content: space-around; padding: 15px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); position: sticky; top: 0; z-index: 100; }
+        nav button { background: none; border: none; font-weight: 600; color: var(--secondary); cursor: pointer; padding: 10px; }
+        nav button.active { color: var(--primary); border-bottom: 2px solid var(--primary); }
+
+        /* Layout */
+        .container { max-width: 500px; margin: 20px auto; padding: 0 15px; }
+        .page { display: none; }
+        .page.active { display: block; }
+        
+        /* Elements */
+        .card { background: white; padding: 20px; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); margin-bottom: 20px; }
+        h2 { margin-top: 0; font-size: 1.25rem; color: #1e293b; }
+        label { display: block; margin: 10px 0 5px; font-size: 0.875rem; font-weight: 500; }
+        input, select { width: 100%; padding: 12px; border: 1px solid #e2e8f0; border-radius: 8px; box-sizing: border-box; font-size: 1rem; }
+        button.main-btn { width: 100%; padding: 14px; background: var(--primary); color: white; border: none; border-radius: 8px; font-weight: 600; margin-top: 15px; cursor: pointer; }
+        
+        .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 15px; }
+        .stat-item { background: #f1f5f9; padding: 10px; border-radius: 8px; text-align: center; }
+    </style>
+</head>
+<body>
+
+<nav>
+    <button onclick="showPage('sales')" id="btn-sales" class="active">Sales</button>
+    <button onclick="showPage('stock')" id="btn-stock">Inventory</button>
+    <button onclick="showPage('reports')" id="btn-reports">Reports</button>
+</nav>
+
+<div class="container">
+    <div id="sales" class="page active">
+        <div class="card">
+            <h2>New Sale</h2>
+            <label>Date</label>
+            <input type="date" id="saleDate">
+            
+            <label>Item Search</label>
+            <input list="itemsList" id="saleItemName" placeholder="Start typing..." onchange="handleItemSelect()">
+            <datalist id="itemsList"></datalist>
+
+            <label>Quantity</label>
+            <input type="number" id="saleQty" value="1" oninput="calcTotal()">
+
+            <label>Price Type</label>
+            <select id="priceType" onchange="calcTotal()">
+                <option value="sell">Standard Price</option>
+                <option value="spec">Special Price</option>
+            </select>
+
+            <label>Discount</label>
+            <input type="number" id="discount" value="0" oninput="calcTotal()">
+
+            <div class="stats-grid">
+                <div class="stat-item">Total: <br><strong id="viewTotal">$0</strong></div>
+                <div class="stat-item">Stock: <br><strong id="viewStock">-</strong></div>
+            </div>
+            <button class="main-btn" onclick="submitSale()">Complete Sale</button>
+        </div>
+    </div>
+
+    <div id="stock" class="page">
+        <div class="card">
+            <h2>Add New Product</h2>
+            <input type="text" id="itemName" placeholder="Item Name">
+            <input type="number" id="costPrice" placeholder="Cost Price (Unit)">
+            <input type="number" id="sellPrice" placeholder="Selling Price">
+            <input type="number" id="specPrice" placeholder="Special Price">
+            <input type="number" id="qty" placeholder="Quantity">
+            <input type="number" id="alertQty" placeholder="Low Stock Alert Level">
+            <button class="main-btn" style="background: #0f172a;" onclick="submitStock()">Save to Inventory</button>
+        </div>
+    </div>
+
+    <div id="reports" class="page">
+        <div class="card">
+            <h2>Summary Report</h2>
+            <input type="date" id="repStart">
+            <input type="date" id="repEnd">
+            <button class="main-btn" style="background: var(--success);" onclick="getReport()">View Report</button>
+            
+            <div id="repResult" style="display:none; margin-top:20px; border-top:1px solid #eee; padding-top:10px;">
+                <p>Total Revenue: <strong id="resRev"></strong></p>
+                <p>Net Profit: <strong id="resProf"></strong></p>
+                <button onclick="window.print()" style="background:#ddd; border:none; padding:5px; width:100%;">Print PDF</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const API_URL = "https://script.google.com/macros/s/AKfycbxMCRS5ce7Sw77ex_WiQSNfEnwjMY3ovdy8Rt4z8hHSdYUjyVh0HQ6IWyb1s2YPn5g/exec"; // PASTE YOUR URL HERE
+    let inventoryData = [];
+
+    // Navigation Logic
+    function showPage(pageId) {
+        document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+        document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+        document.getElementById(pageId).classList.add('active');
+        document.getElementById('btn-' + pageId).classList.add('active');
+        if(pageId === 'sales') loadInventory();
+    }
+
+    // Load Items for Dropdown
+    async function loadInventory() {
+        const response = await fetch(API_URL);
+        inventoryData = await response.json();
+        const list = document.getElementById('itemsList');
+        list.innerHTML = "";
+        inventoryData.forEach(item => {
+            let opt = document.createElement('option');
+            opt.value = item[0];
+            list.appendChild(opt);
+        });
+    }
+
+    function handleItemSelect() {
+        const item = inventoryData.find(i => i[0] === document.getElementById('saleItemName').value);
+        if(item) {
+            document.getElementById('viewStock').innerText = item[4];
+            calcTotal();
+        }
+    }
+
+    function calcTotal() {
+        const name = document.getElementById('saleItemName').value;
+        const item = inventoryData.find(i => i[0] === name);
+        if(!item) return;
+
+        const type = document.getElementById('priceType').value;
+        const price = type === 'sell' ? item[2] : item[3];
+        const qty = document.getElementById('saleQty').value;
+        const disc = document.getElementById('discount').value;
+        document.getElementById('viewTotal').innerText = "$" + ( (price * qty) - disc ).toFixed(2);
+    }
+
+    async function submitSale() {
+        const data = {
+            date: document.getElementById('saleDate').value,
+            itemName: document.getElementById('saleItemName').value,
+            qty: document.getElementById('saleQty').value,
+            priceType: document.getElementById('priceType').value,
+            discount: document.getElementById('discount').value,
+            total: parseFloat(document.getElementById('viewTotal').innerText.replace('$',''))
+        };
+        
+        await fetch(API_URL, { 
+            method: 'POST', 
+            body: JSON.stringify({type: 'SALE', data: data}) 
+        });
+        alert("Sale Recorded!");
+        location.reload();
+    }
+
+    // Auto-init
+    document.getElementById('saleDate').valueAsDate = new Date();
+    loadInventory();
+</script>
+
+</body>
+</html>
