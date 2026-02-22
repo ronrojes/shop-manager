@@ -27,6 +27,16 @@
         
         .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 15px; }
         .stat-item { background: #f1f5f9; padding: 10px; border-radius: 8px; text-align: center; }
+
+        .badge {
+                  padding: 4px 8px;
+                  border-radius: 4px;
+                  font-size: 0.75rem;
+                  font-weight: bold;
+                  margin-left: 10px;
+        }
+        .badge-low { background: #fee2e2; color: #dc2626; border: 1px solid #fca5a5; }
+        .badge-ok { background: #f0fdf4; color: #16a34a; }
     </style>
 </head>
 <body>
@@ -98,7 +108,7 @@
 </div>
 
 <script>
-    const API_URL = "https://script.google.com/macros/s/AKfycbxMCRS5ce7Sw77ex_WiQSNfEnwjMY3ovdy8Rt4z8hHSdYUjyVh0HQ6IWyb1s2YPn5g/exec"; // PASTE YOUR URL HERE
+    const API_URL = "https://script.google.com/macros/s/AKfycbwLjJdLJ0Ua1uVzy19E9Br12R8uwcMonlfUlyGcOURfnTvo2CHqet_9PGVNLscJ3ts_/exec"; // PASTE YOUR URL HERE
     let inventoryData = [];
 
     // Navigation Logic
@@ -124,10 +134,21 @@
     }
 
     function handleItemSelect() {
-        const item = inventoryData.find(i => i[0] === document.getElementById('saleItemName').value);
+        const itemName = document.getElementById('saleItemName').value;
+        const item = inventoryData.find(i => i[0] === itemName);
+        const stockView = document.getElementById('viewStock');
+
         if(item) {
-            document.getElementById('viewStock').innerText = item[4];
-            calcTotal();
+            const currentQty = item[4];
+            const alertLevel = item[5]; // Column F in your sheet
+            stockView.innerText = currentQty;
+
+        if (currentQty <= alertLevel) {
+            stockView.innerHTML = `${currentQty} <span class="badge badge-low">LOW STOCK</span>`;
+        } else {
+            stockView.innerHTML = `${currentQty} <span class="badge badge-ok">IN STOCK</span>`;
+        }
+        calcTotal();
         }
     }
 
